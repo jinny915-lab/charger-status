@@ -1,0 +1,113 @@
+<!doctype html><html lang='ko'><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><meta name='robots' content='noindex'><title>Tesla Charger Status</title><body style='margin:0;background:#eef1f5'><div id='r'></div><script>// 충전기 자리 그림 — 트래커 화면(charger.js)과 독립 웹페이지(charger.web_code)가 같이 씀. 다른 파일의 함수를 쓰지 말 것. CSS 접두어 chg.
+// data = {at(ms), ok, u: [[구역, 번호, 상태, 충전율, 충전분, 방치분, 차종]]}
+function chargerDraw(root, data, opt = {}) {
+  const mk = (cls, txt, style) => { const e = document.createElement('div'); e.className = cls; if (txt != null) e.textContent = txt; if (style) e.style.cssText = style; return e; };
+  if (!document.getElementById('chgcss')) { const s = document.createElement('style'); s.id = 'chgcss'; s.textContent = `
+.chgw{font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;color:#17202c;container-type:inline-size;max-width:1650px;margin:0 auto}
+.chgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px}
+.chgh b{font-size:18px}.chgh .chgat{font-size:13px;color:#5b6675}
+.chgnote{background:#e8f0fe;color:#1f3a68;border-left:4px solid #3f7fe8;padding:8px 12px;font-size:13px;line-height:1.45}.chgnote div+div{margin-top:3px}
+.chgwarn{background:#fff0d6;color:#7a4a00;border:1px solid #eec27a;border-radius:8px;padding:8px 12px;margin:0 10px 10px;font-size:14px}
+.chgk{border-radius:14px;padding:3px 11px;font-size:13px;font-weight:700}
+.chgfree{background:#e2f4e6;color:#14602f}.chgbusy{background:#dbeafe;color:#17469c}.chgsoon{background:#ffe3b8;color:#7a4300}
+.chgmove{background:#d63031;color:#fff}.chgunknown,.chgunused{background:#e3e6ea;color:#505a66}
+.chgt{overflow:hidden;border-radius:6px;box-shadow:0 1px 4px #0003;background:#fff}
+.chgn{color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;text-align:center}
+.chgg{display:grid;gap:2px;background:#fff;padding-top:2px}
+.chgc{display:flex;flex-direction:column;align-items:center;justify-content:space-between;line-height:1.2;overflow:hidden;box-sizing:border-box}
+.chgtop{display:flex;align-items:baseline;justify-content:space-between;gap:.4em;width:100%;white-space:nowrap;overflow:hidden}.chgtop i{font-style:normal;font-weight:700}
+.chgc b{font-weight:700;line-height:1.1}.chgtm{white-space:nowrap}.chgmid{margin:auto}
+.chgs .chgt{margin:0 10px 14px}.chgs .chgn{height:34px;font-size:16px}
+.chgs .chgc{height:80px;font-size:11.5px;padding:4px 4px 5px}.chgs .chgc b{font-size:19px}.chgs .chgtop i{font-size:14px}
+@container (max-width:480px){.chgnote{font-size:12px;padding:7px 10px}.chgs .chgt{margin:0 6px 12px}.chgs .chgc{padding:4px 2px 5px 3px}.chgs .chgtop{gap:2px}.chgs .chgtop i{font-size:12.5px}.chgs .chgtop div{font-size:10px;letter-spacing:-.4px}.chgs .chgtm{font-size:11px;letter-spacing:-.75px}.chgs .chgsum{margin:6px 6px 10px}.chgs .chgpair{margin:0 6px 12px;gap:6px}.chgw .chgsum .chgsb{grid-template-columns:1fr 1fr}}
+.chgm{position:relative;width:100%;aspect-ratio:1650/1029;background-size:100% 100%;--u:calc(100cqw / 1650)}
+.chgm .chgt{position:absolute;border-radius:0;box-shadow:none}.chgm .chgn{font-size:calc(20 * var(--u))}
+.chgm .chgg{gap:0;padding-top:0}
+.chgm .chgc{height:calc(82 * var(--u));border:calc(1 * var(--u)) solid #fff;font-size:calc(12.5 * var(--u));line-height:1.15;padding:calc(2 * var(--u)) calc(4 * var(--u)) calc(3 * var(--u))}
+.chgm .chgc b{font-size:calc(22 * var(--u))}.chgm .chgtop i{font-size:calc(16 * var(--u))}
+.chgm .chgmk{position:absolute;box-sizing:border-box}
+.chgpair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 10px 14px}.chgs .chgpair .chgt{margin:0}
+.chgmini{position:relative;margin:0 6px 12px;border-radius:6px;overflow:hidden;--u:calc((100cqw - 12px) / 1270);height:calc(830 * var(--u));background-size:calc(1650 * var(--u)) calc(1029 * var(--u));background-position:0 calc(-85 * var(--u))}
+.chgmini .chgt{position:absolute;margin:0;border-radius:0;box-shadow:none}.chgmini .chgn{font-size:calc(27 * var(--u));white-space:nowrap}
+.chgmini .chgg{gap:0;padding:0}.chgmini .chgc{height:calc(82 * var(--u));border:1px solid #fff;padding:0;justify-content:center;font-size:calc(42 * var(--u));font-weight:700;line-height:1}
+.chgsum{background:#141c30eb;color:#fff;font-size:13px;line-height:1.35;padding:1em 1.2em;margin:0 10px 14px;border-radius:6px;box-sizing:border-box}
+.chgm .chgsum{position:absolute;right:calc(20 * var(--u));bottom:calc(22 * var(--u));width:calc(640 * var(--u));margin:0;border-radius:0;font-size:calc(16 * var(--u))}
+.chgsum .chgst{font-size:1.5em;font-weight:700}.chgsum .chgss{color:#c9d1e0;margin:.15em 0 .7em}
+.chgsb{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.4em,1fr));gap:.6em;margin-bottom:.8em}
+.chgsb div{display:flex;align-items:center;justify-content:space-between;padding:.45em .7em;font-weight:700;color:#fff}.chgsb b{font-size:1.75em;line-height:1.2}
+.chgsum .chgsn{color:#e3e8f2;font-size:.94em}`; document.head.append(s); }
+  const by = {}; (data.u || []).forEach(x => by[x[0] + x[1]] = x);
+  const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+  const NAME = {free: '비어 있음', unused: '미사용', busy: '충전 중', soon: '곧 완료', move: '이동 필요', unknown: '확인 안 됨'};
+  const stale = !data.ok || Date.now() - data.at > 15 * 60e3;
+  // 화면에 떠 있는 동안 값이 끊겨도 옛 값을 지금 것처럼 보이지 않게
+  const cell = (a, n) => {
+    // 칸: 위 = 번호 + 모델, 가운데 = 충전율, 아래 = 전체 충전 시간 · 완료(중단) 뒤 방치 시간
+    const x = by[a + n] || [a, n, 'unknown'], st = stale ? 'unknown' : x[2], c = mk('chgc chg' + st), top = mk('chgtop'), i = document.createElement('i'); i.textContent = n; top.append(i); c.append(top);
+    if (['busy', 'soon', 'move'].includes(st)) {
+      const b = document.createElement('b'), tm = mk('chgtm'); b.textContent = x[3] != null ? x[3] + '%' : '-';
+      top.append(mk('', /non/i.test(x[6] || '') ? '타사' : x[6] || ''));
+      tm.textContent = x[4] == null ? '' : x[5] ? `${hm(x[4])} / ${hm(x[5])}` : '충전 ' + hm(x[4]);   // 둘 다 있으면 한 줄에 '충전 / 방치'(칸이 좁아 이름은 아래 설명줄에만)
+      c.append(b, tm); c.title = `${NAME[st]} · ${x[6] || ''}` + (x[4] != null ? ` · 충전 ${hm(x[4])}` : '') + (x[5] ? ` · 방치 ${hm(x[5])}` : '');
+    } else c.append(mk('chgmid', NAME[st]));
+    return c;
+  };
+  // 구역: 이름, 색, 자리 배치, 사진 위 위치(1650×1029 기준: 왼쪽·위·머리 높이), 사진의 주차 위치 표시
+  const ING = [[7, 6], [8, 5], [3, 2], [4, 1]];
+  const T = [['main', 'Main Office', '#00964a', [[10, 9, 6, 5, 2, 1], [12, 11, 8, 7, 4, 3]], 366, 230, 34, [328, 234]],
+    ['module', 'Module Office', '#c98a00', [[6, 5, 2, 1], [8, 7, 4, 3]], 931, 121, 34, [1170, 125]],
+    ['north', 'Ingot North', '#0064be', ING, 200, 318, 46, [170, 321]], ['south', 'Ingot South', '#0090cf', ING, 3, 536, 46, [170, 539]]];
+  const w = mk('chgw'), cnt = {};
+  (data.u || []).forEach(x => { const s = stale ? 'unknown' : x[2]; cnt[s] = (cnt[s] || 0) + 1; });
+  const h = mk('chgh');
+  if (opt.title) { const b = document.createElement('b'); b.textContent = '⚡ 테슬라 충전기 현황'; h.append(b); }
+  ['free', 'busy', 'soon', 'move', 'unused', 'unknown'].forEach(k => { if (cnt[k]) h.append(mk('chgk chg' + k, `${NAME[k]} ${cnt[k]}`)); });
+  const at = data.at ? '갱신 ' + new Date(data.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) : '아직 받은 값 없음';
+  h.append(mk('chgat', at));
+  // 맨 위 공지(사용자가 준 문구 그대로)
+  const note = mk('chgnote');
+  note.append(mk('', '🔋 배터리 수명을 위해 일반적으로 권장되는 충전율은 20~80%이며, 장거리 운행 직전 등 특별한 상황에서는 필요에 따라 90%~ 충전을 권장합니다. (전문가 권고, 80%이상 열화로 수명 단축)'),
+    mk('', 'To help preserve battery life, a charge level of 20–80% is generally recommended. Charging to 90–100% is recommended when necessary, such as before long-distance trips.'));
+  w.append(note);
+  // 좁은 화면(폰 세로)은 요약판이 맨 위라 이 줄이 겹쳐서 뺌
+  const wide = () => (root.clientWidth || innerWidth) >= 560, map = opt.photo && wide();   // 560 = 폰을 가로로 돌리면 전체 사진
+  if (map) w.append(h);
+  if (stale) w.append(mk('chgwarn', '⚠ 갱신이 멈췄어요. 지금 상태를 확인할 수 없어 자리를 회색으로 표시했어요.'));
+  root._chg = [data, opt];
+  root._chgMap = map;
+  if (!root._chgRO && window.ResizeObserver) (root._chgRO = new ResizeObserver(() => { const [d, o] = root._chg; if (root.clientWidth && !!(o.photo && wide()) !== !!root._chgMap) chargerDraw(root, d, o); })).observe(root);
+  const box = mk(map ? 'chgm' : 'chgs');
+  if (map) box.style.backgroundImage = `url("${opt.photo}")`;
+  // 구역 표 하나. small = 폰의 작은 사진(색과 번호만, 사진 위쪽 85만큼 잘라 보여 줌)
+  const table = ([a, name, col, lay, x, y, hh], onPhoto, small) => {
+    const cols = lay[0].length, t = mk('chgt', null, onPhoto ? `left:calc(${x} * var(--u));top:calc(${y - (small ? 85 : 0)} * var(--u));width:calc(${cols * 82} * var(--u));background:none` : '');
+    t.append(mk('chgn', name, `background:${col};` + (onPhoto ? `height:calc(${hh} * var(--u))` : '')));
+    const g = mk('chgg', null, `grid-template-columns:repeat(${cols},minmax(0,1fr))` + (onPhoto ? ';background:none' : ''));
+    lay.flat().forEach(n => g.append(small ? mk('chgc chg' + (stale ? 'unknown' : (by[a + n] || [])[2] || 'unknown'), n) : cell(a, n))); t.append(g); return t;
+  };
+  // 요약판: 사진이면 오른쪽 아래, 표 보기(폰)면 맨 위
+  const sum = mk('chgsum'), sb = mk('chgsb');
+  [['free', '#2f9e55'], ['busy', '#3f7fe8'], ['soon', '#c77700'], ['move', '#d63031'], ['unused', '#6b7482'], ['unknown', '#6b7482']].forEach(([k, c]) => {
+    if (!cnt[k] && (stale || k === 'unused' || k === 'unknown')) return;
+    const e = mk('', NAME[k], `background:${c}`), b = document.createElement('b'); b.textContent = cnt[k] || 0; e.append(b); sb.append(e);
+  });
+  sum.append(mk('chgst', '테슬라 충전기 현황'), mk('chgss', `${at} · 총 ${(data.u || []).length}대`), sb,
+    mk('chgsn', '이동 필요: 완료·중단 후 30분 초과 또는 6시간 이상 · 곧 완료: 90% 이상'), mk('chgsn', '칸 아래 시간: 충전 / 방치(충전이 끝난 뒤)' + (cnt.unused ? ' · 미사용: 최근 7일 사용 기록 없음' : '')));
+  if (map) {
+    T.forEach(z => {
+      box.append(table(z, true));
+      const [a, , col, , , , , mark] = z;
+      if (a !== 'module') box.append(mk('chgmk', null, `left:calc(${mark[0]} * var(--u));top:calc(${mark[1]} * var(--u));width:calc(30 * var(--u));height:calc(25 * var(--u));border:calc(5 * var(--u)) solid ${col}`));
+    });
+    box.append(sum);
+  } else {
+    box.append(sum);
+    if (opt.photo) { const m = mk('chgmini'); m.style.backgroundImage = `url("${opt.photo}")`; T.forEach(z => m.append(table(z, true, true))); box.append(m); }
+    const pair = mk('chgpair'); pair.append(table(T[2]), table(T[3]));   // 잉곳 North 왼쪽 · South 오른쪽
+    box.append(table(T[0]), table(T[1]), pair);
+  }
+  w.append(box);
+  root.replaceChildren(w);
+}
+
+const R=document.getElementById('r');let D=null;const go=()=>chargerDraw(R,D||{at:0,ok:false,u:[]},{photo:'map.jpg',title:true});const get=()=>fetch("https://script.google.com/macros/s/AKfycbzIXxXF-9_PVPG6No3UPDGNJx9s9EZXyUkFTc5NA-JoamezzDHvs_oR4U_aDIb0UaU/exec?d=1").then(r=>r.json()).then(d=>{D=d;go()}).catch(()=>go());get();setInterval(()=>{if(!document.hidden)get()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)get()});</script></body></html>
