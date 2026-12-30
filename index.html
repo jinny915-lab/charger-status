@@ -7,7 +7,11 @@ function chargerDraw(root, data, opt = {}) {
 .chgh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px}
 .chgh b{font-size:18px}.chgh .chgat{font-size:13px;color:#5b6675}
 .chgnote{background:#e8f0fe;color:#1f3a68;border-left:4px solid #3f7fe8;padding:8px 12px;font-size:13px;line-height:1.45}.chgnote div+div{margin-top:3px}
-.chgwarn{background:#fff0d6;color:#7a4a00;border:1px solid #eec27a;border-radius:8px;padding:8px 12px;margin:0 10px 10px;font-size:14px}
+.chgwarn{background:#fff0d6;color:#7a4a00;border:1px solid #eec27a;border-left:6px solid #d97706;border-radius:8px;padding:9px 12px;margin:8px 10px 10px;font-size:14px;line-height:1.45}.chgwarn b{font-size:17px;color:#b45309}
+.chglive,.chgold{display:inline-flex;align-items:center;gap:6px;border-radius:14px;padding:3px 11px;font-size:13px;font-weight:700;letter-spacing:.4px;white-space:nowrap;color:#fff}
+.chglive{background:#15803d}.chglive::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff;animation:chgpulse 1.6s infinite}.chgold{background:#b45309}
+@keyframes chgpulse{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.chglive::before{animation:none}}
+.chgpast .chgc,.chgpast .chgsb,.chgpast .chgk{filter:grayscale(.8) contrast(.65) brightness(1.12)}
 .chgk{border-radius:14px;padding:3px 11px;font-size:13px;font-weight:700}
 .chgfree{background:#e2f4e6;color:#14602f}.chgbusy{background:#dbeafe;color:#17469c}.chgsoon{background:#ffe3b8;color:#7a4300}
 .chgmove{background:#d63031;color:#fff}.chgunknown,.chgunused{background:#e3e6ea;color:#505a66}
@@ -32,18 +36,20 @@ function chargerDraw(root, data, opt = {}) {
 .chgmini .chgg{gap:0;padding:0}.chgmini .chgc{height:calc(82 * var(--u));border:1px solid #fff;padding:0;justify-content:center;font-size:calc(42 * var(--u));font-weight:700;line-height:1}
 .chgsum{background:#141c30eb;color:#fff;font-size:13px;line-height:1.35;padding:1em 1.2em;margin:0 10px 14px;border-radius:6px;box-sizing:border-box}
 .chgm .chgsum{position:absolute;right:calc(20 * var(--u));bottom:calc(22 * var(--u));width:calc(640 * var(--u));margin:0;border-radius:0;font-size:calc(16 * var(--u))}
-.chgsum .chgst{font-size:1.5em;font-weight:700}.chgsum .chgss{color:#c9d1e0;margin:.15em 0 .7em}
+.chgsum .chgst{font-size:1.5em;font-weight:700;display:flex;flex-wrap:wrap;align-items:center;gap:.2em .5em}.chgsum .chgss{color:#c9d1e0;margin:.15em 0 .7em}
 .chgsb{display:grid;grid-template-columns:repeat(auto-fit,minmax(7.4em,1fr));gap:.6em;margin-bottom:.8em}
 .chgsb div{display:flex;align-items:center;justify-content:space-between;padding:.45em .7em;font-weight:700;color:#fff}.chgsb b{font-size:1.75em;line-height:1.2}
 .chgsum .chgsn{color:#e3e8f2;font-size:.94em}`; document.head.append(s); }
   const by = {}; (data.u || []).forEach(x => by[x[0] + x[1]] = x);
   const hm = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-  const NAME = {free: '비어 있음', unused: '미사용', busy: '충전 중', soon: '곧 완료', move: '이동 필요', unknown: '확인 안 됨'};
-  const stale = !data.ok || Date.now() - data.at > 15 * 60e3;
-  // 화면에 떠 있는 동안 값이 끊겨도 옛 값을 지금 것처럼 보이지 않게
+  const NAME = {free: '비어 있음', unused: '미사용', busy: '충전 중', soon: '곧 완료', move: '이동 필요', unknown: data.at ? '점검 필요' : '확인 안 됨'};
+  // 10분 넘은 값 = OUTDATED: 마지막 값을 흐리게 보여 주고 크게 알림(지금 것처럼 보이지 않게). 화면에 떠 있는 동안 끊겨도 같음
+  const stale = !data.ok || Date.now() - data.at > 10 * 60e3, min = Math.max(0, Math.floor((Date.now() - data.at) / 60e3));
+  const ago = min < 60 ? `${min}분 전` : min < 1440 ? `${Math.floor(min / 60)}시간 전` : `${Math.floor(min / 1440)}일 전`;
+  const badge = () => mk(stale ? 'chgold' : 'chglive', stale ? 'OUTDATED' : 'LIVE');
   const cell = (a, n) => {
     // 칸: 위 = 번호 + 모델, 가운데 = 충전율, 아래 = 전체 충전 시간 · 완료(중단) 뒤 방치 시간
-    const x = by[a + n] || [a, n, 'unknown'], st = stale ? 'unknown' : x[2], c = mk('chgc chg' + st), top = mk('chgtop'), i = document.createElement('i'); i.textContent = n; top.append(i); c.append(top);
+    const x = by[a + n] || [a, n, 'unknown'], st = x[2], c = mk('chgc chg' + st), top = mk('chgtop'), i = document.createElement('i'); i.textContent = n; top.append(i); c.append(top);
     if (['busy', 'soon', 'move'].includes(st)) {
       const b = document.createElement('b'), tm = mk('chgtm'); b.textContent = x[3] != null ? x[3] + '%' : '-';
       top.append(mk('', /non/i.test(x[6] || '') ? '타사' : x[6] || ''));
@@ -57,12 +63,13 @@ function chargerDraw(root, data, opt = {}) {
   const T = [['main', 'Main Office', '#00964a', [[10, 9, 6, 5, 2, 1], [12, 11, 8, 7, 4, 3]], 366, 230, 34, [328, 234]],
     ['module', 'Module Office', '#c98a00', [[6, 5, 2, 1], [8, 7, 4, 3]], 931, 121, 34, [1170, 125]],
     ['north', 'Ingot North', '#0064be', ING, 200, 318, 46, [170, 321]], ['south', 'Ingot South', '#0090cf', ING, 3, 536, 46, [170, 539]]];
-  const w = mk('chgw'), cnt = {};
-  (data.u || []).forEach(x => { const s = stale ? 'unknown' : x[2]; cnt[s] = (cnt[s] || 0) + 1; });
+  const w = mk('chgw' + (stale ? ' chgpast' : '')), cnt = {};
+  (data.u || []).forEach(x => { const s = x[2]; cnt[s] = (cnt[s] || 0) + 1; });
   const h = mk('chgh');
   if (opt.title) { const b = document.createElement('b'); b.textContent = '⚡ 테슬라 충전기 현황'; h.append(b); }
+  h.append(badge());
   ['free', 'busy', 'soon', 'move', 'unused', 'unknown'].forEach(k => { if (cnt[k]) h.append(mk('chgk chg' + k, `${NAME[k]} ${cnt[k]}`)); });
-  const at = data.at ? '갱신 ' + new Date(data.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) : '아직 받은 값 없음';
+  const at = data.at ? '갱신 ' + new Date(data.at).toLocaleString('ko-KR', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}) + ` (${ago})` : '아직 받은 값 없음';
   h.append(mk('chgat', at));
   // 맨 위 공지(사용자가 준 문구 그대로)
   const note = mk('chgnote');
@@ -72,7 +79,11 @@ function chargerDraw(root, data, opt = {}) {
   // 좁은 화면(폰 세로)은 요약판이 맨 위라 이 줄이 겹쳐서 뺌
   const wide = () => (root.clientWidth || innerWidth) >= 560, map = opt.photo && wide();   // 560 = 폰을 가로로 돌리면 전체 사진
   if (map) w.append(h);
-  if (stale) w.append(mk('chgwarn', '⚠ 갱신이 멈췄어요. 지금 상태를 확인할 수 없어 자리를 회색으로 표시했어요.'));
+  if (stale) {
+    const e = mk('chgwarn'), b = document.createElement('b'); b.textContent = '⚠ Outdated – to be updated during working day';
+    e.append(b, mk('', data.at ? `아래는 ${at.replace('갱신 ', '')} 기준이라 지금 상황과 다를 수 있어요. 근무일에 다시 갱신됩니다.` : '아직 받은 값이 없어요. 근무일에 갱신됩니다.'));
+    w.append(e);
+  }
   root._chg = [data, opt];
   root._chgMap = map;
   if (!root._chgRO && window.ResizeObserver) (root._chgRO = new ResizeObserver(() => { const [d, o] = root._chg; if (root.clientWidth && !!(o.photo && wide()) !== !!root._chgMap) chargerDraw(root, d, o); })).observe(root);
@@ -83,15 +94,16 @@ function chargerDraw(root, data, opt = {}) {
     const cols = lay[0].length, t = mk('chgt', null, onPhoto ? `left:calc(${x} * var(--u));top:calc(${y - (small ? 85 : 0)} * var(--u));width:calc(${cols * 82} * var(--u));background:none` : '');
     t.append(mk('chgn', name, `background:${col};` + (onPhoto ? `height:calc(${hh} * var(--u))` : '')));
     const g = mk('chgg', null, `grid-template-columns:repeat(${cols},minmax(0,1fr))` + (onPhoto ? ';background:none' : ''));
-    lay.flat().forEach(n => g.append(small ? mk('chgc chg' + (stale ? 'unknown' : (by[a + n] || [])[2] || 'unknown'), n) : cell(a, n))); t.append(g); return t;
+    lay.flat().forEach(n => g.append(small ? mk('chgc chg' + ((by[a + n] || [])[2] || 'unknown'), n) : cell(a, n))); t.append(g); return t;
   };
   // 요약판: 사진이면 오른쪽 아래, 표 보기(폰)면 맨 위
   const sum = mk('chgsum'), sb = mk('chgsb');
   [['free', '#2f9e55'], ['busy', '#3f7fe8'], ['soon', '#c77700'], ['move', '#d63031'], ['unused', '#6b7482'], ['unknown', '#6b7482']].forEach(([k, c]) => {
-    if (!cnt[k] && (stale || k === 'unused' || k === 'unknown')) return;
+    if (!cnt[k] && (k === 'unused' || k === 'unknown')) return;
     const e = mk('', NAME[k], `background:${c}`), b = document.createElement('b'); b.textContent = cnt[k] || 0; e.append(b); sb.append(e);
   });
-  sum.append(mk('chgst', '테슬라 충전기 현황'), mk('chgss', `${at} · 총 ${(data.u || []).length}대`), sb,
+  const st = mk('chgst', '테슬라 충전기 현황'); st.append(badge());
+  sum.append(st, mk('chgss', `${at} · 총 ${(data.u || []).length}대`), sb,
     mk('chgsn', '이동 필요: 완료·중단 후 30분 초과 또는 6시간 이상 · 곧 완료: 90% 이상'), mk('chgsn', '칸 아래 시간: 충전 / 방치(충전이 끝난 뒤)' + (cnt.unused ? ' · 미사용: 최근 7일 사용 기록 없음' : '')));
   if (map) {
     T.forEach(z => {
